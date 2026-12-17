@@ -1,0 +1,868 @@
+html
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LudoBot — Telegram Mini App</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        :root {
+            --bg-main: #070b14;
+            --bg-card: rgba(17, 25, 42, 0.92);
+            --bg-sub: rgba(255, 255, 255, 0.06);
+            --border-color: rgba(56, 189, 248, 0.2);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --blue-grad: linear-gradient(135deg, #2563eb 0%, #0284c7 100%);
+            --blue-glow: rgba(37, 99, 235, 0.45);
+            --gold-grad: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+            --green-grad: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        }
+
+        [data-theme="light"] {
+            --bg-main: #eef2f7;
+            --bg-card: rgba(255, 255, 255, 0.96);
+            --bg-sub: rgba(15, 23, 42, 0.05);
+            --border-color: rgba(37, 99, 235, 0.18);
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; }
+        body { background: var(--bg-main); color: var(--text-main); min-height: 100vh; padding-bottom: 86px; transition: background 0.25s, color 0.25s; overflow-x: hidden; }
+
+        .topbar {
+            position: sticky; top: 0; z-index: 40;
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 14px; background: var(--bg-card); backdrop-filter: blur(14px);
+            border-bottom: 1px solid var(--border-color);
+        }
+        .brand { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 17px; }
+        .brand-icon { width: 30px; height: 30px; border-radius: 9px; background: var(--blue-grad); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; font-size: 13px; box-shadow: 0 3px 10px var(--blue-glow); }
+        .top-actions { display: flex; align-items: center; gap: 8px; }
+        .theme-btn {
+            background: var(--bg-sub); border: 1px solid var(--border-color); color: var(--text-main);
+            padding: 6px 10px; border-radius: 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+        }
+        .stars-pill {
+            display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 14px;
+            background: var(--gold-grad); color: #1c1100; font-weight: 900; font-size: 13px;
+            border: none; cursor: pointer; box-shadow: 0 4px 14px rgba(245, 158, 11, 0.38);
+        }
+        .demo-tag { background: #1e293b; color: #38bdf8; font-size: 9px; padding: 2px 5px; border-radius: 6px; text-transform: uppercase; }
+
+        .age-badge {
+            position: fixed; top: 60px; right: 12px; z-index: 30;
+            background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255,255,255,0.2);
+            color: rgba(255,255,255,0.8); font-size: 11px; font-weight: 800;
+            padding: 3px 7px; border-radius: 8px; pointer-events: none; backdrop-filter: blur(4px);
+        }
+
+        .container { max-width: 480px; margin: 0 auto; padding: 12px; }
+        .page { display: none; flex-direction: column; gap: 12px; }
+        .page.active { display: flex; }
+
+        .grid-2x2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px; }
+        .mode-tile {
+            aspect-ratio: 1 / 1; background: var(--bg-card); border: 1px solid var(--border-color);
+            border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; position: relative; overflow: hidden;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.18); transition: transform 0.15s;
+        }
+        .mode-tile:active { transform: scale(0.97); }
+        .mode-tile::before {
+            content: ''; position: absolute; inset: 0;
+            background: radial-gradient(circle at top right, rgba(37, 99, 235, 0.2), transparent 65%);
+        }
+        .mode-title { font-size: 18px; font-weight: 900; z-index: 1; }
+
+        .back-btn {
+            align-self: flex-start; background: var(--bg-card); border: 1px solid var(--border-color);
+            color: var(--text-main); padding: 7px 12px; border-radius: 12px; font-size: 13px; font-weight: 700; cursor: pointer;
+        }
+
+        .card {
+            background: var(--bg-card); border: 1px solid var(--border-color);
+            border-radius: 20px; padding: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.14);
+        }
+
+        .history-row { display: flex; gap: 5px; overflow: hidden; margin-bottom: 10px; min-height: 24px; }
+        .x-pill { padding: 4px 8px; border-radius: 8px; font-size: 11px; font-weight: 800; color: #fff; flex-shrink: 0; }
+        .x-red { background: #dc2626; }
+        .x-blue { background: #2563eb; }
+        .x-green { background: #10b981; }
+        .x-yellow { background: #eab308; color: #1a1200; }
+        .x-purple { background: #9333ea; }
+
+        .rocket-box {
+            position: relative; height: 220px; border-radius: 18px; overflow: hidden;
+            background: radial-gradient(circle at 50% 25%, #162447 0%, #090e1a 100%);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+        }
+        canvas#rocketCanvas { width: 100%; height: 100%; display: block; }
+        .rocket-overlay {
+            position: absolute; inset: 0; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; pointer-events: none;
+        }
+        .mult-big { font-size: 44px; font-weight: 900; color: #fff; text-shadow: 0 4px 20px rgba(0,0,0,0.65); }
+        .mult-sub { font-size: 12px; font-weight: 700; color: #93c5fd; margin-top: 2px; background: rgba(0,0,0,0.45); padding: 3px 10px; border-radius: 10px; }
+        .win-toast {
+            position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+            background: rgba(16, 185, 129, 0.95); color: #fff; font-weight: 800; font-size: 13px;
+            padding: 6px 14px; border-radius: 12px; display: none; white-space: nowrap;
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.5);
+        }
+
+        .bet-top-info { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); margin-bottom: 8px; font-weight: 700; }
+        .bet-controls { display: grid; grid-template-columns: 52px 1fr 52px; gap: 8px; margin-bottom: 8px; }
+        .step-btn {
+            background: rgba(37, 99, 235, 0.16); border: 1px solid rgba(59, 130, 246, 0.35);
+            color: #60a5fa; border-radius: 12px; font-weight: 900; font-size: 14px; cursor: pointer;
+        }
+        .bet-input {
+            width: 100%; text-align: center; background: var(--bg-sub); border: 1px solid var(--border-color);
+            color: var(--text-main); border-radius: 12px; font-size: 17px; font-weight: 900; padding: 10px; outline: none;
+        }
+        .quick-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 10px; }
+        .q-btn {
+            background: rgba(37, 99, 235, 0.14); border: 1px solid rgba(59, 130, 246, 0.25);
+            color: var(--text-main); padding: 7px 0; border-radius: 9px; font-size: 11px; font-weight: 800; cursor: pointer;
+        }
+        .auto-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 13px; font-weight: 700; }
+        .auto-input { width: 70px; padding: 5px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-sub); color: var(--text-main); text-align: center; font-weight: 800; }
+
+        .btn-blue {
+            width: 100%; padding: 15px; border-radius: 15px; border: none;
+            background: var(--blue-grad); color: #fff; font-size: 15px; font-weight: 900;
+            letter-spacing: 0.4px; cursor: pointer; box-shadow: 0 6px 20px var(--blue-glow); transition: 0.15s;
+        }
+        .btn-blue:active { transform: scale(0.98); }
+        .btn-blue:disabled { opacity: 0.55; cursor: not-allowed; }
+        .btn-cashout { background: var(--green-grad); box-shadow: 0 6px 20px rgba(16, 185, 129, 0.45); }
+        .btn-cancel {
+            width: 100%; margin-top: 8px; padding: 10px; border-radius: 12px;
+            background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4);
+            color: #f87171; font-weight: 800; font-size: 13px; cursor: pointer; display: none;
+        }
+
+        .players-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+        .player-row {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 8px 10px; border-radius: 11px; background: var(--bg-sub); font-size: 12px; font-weight: 700;
+        }
+        .badge-fly { color: #60a5fa; }
+        .badge-win { color: #10b981; }
+
+        .upg-top { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; text-align: center; margin-bottom: 12px; }
+        .upg-box { background: var(--bg-sub); padding: 10px; border-radius: 14px; border: 1px solid var(--border-color); }
+        .reactor-wrap { position: relative; width: 210px; height: 210px; margin: 0 auto 12px; display: flex; align-items: center; justify-content: center; }
+        .reactor-ring {
+            width: 100%; height: 100%; border-radius: 50%; position: relative;
+            box-shadow: 0 0 30px rgba(37, 99, 235, 0.25), inset 0 0 20px rgba(0,0,0,0.5);
+        }
+        .reactor-core {
+            position: absolute; inset: 22px; border-radius: 50%; background: var(--bg-card);
+            border: 2px solid var(--border-color); display: flex; flex-direction: column;
+Используйте код с осторожностью.
+align-items: center; justify-content: center; text-align: center; padding: 10px;
+}
+.needle-wrap {
+position: absolute; inset: -6px; pointer-events: none;
+transition: transform 3.4s cubic-bezier(0.12, 0.88, 0.18, 1);
+}
+.needle-pin {
+position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent;
+border-top: 18px solid #fbbf24; filter: drop-shadow(0 0 8px #fbbf24);
+}
+.multi-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.m-tab {
+padding: 9px; border-radius: 11px; border: 1px solid var(--border-color);
+background: var(--bg-sub); color: var(--text-main); font-weight: 800; font-size: 13px; cursor: pointer;
+}
+.m-tab.active { background: var(--blue-grad); color: #fff; border-color: transparent; }
+.roulette-track-wrap {
+position: relative; overflow: hidden; border-radius: 14px; background: var(--bg-sub);
+border: 1px solid var(--border-color); height: 76px; margin-bottom: 8px;
+}
+.roulette-line { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; background: #fbbf24; z-index: 5; box-shadow: 0 0 10px #fbbf24; }
+.roulette-strip { display: flex; align-items: center; height: 100%; transition: transform 3.2s cubic-bezier(0.1, 0.85, 0.2, 1); }
+.r-item {
+min-width: 86px; height: 62px; margin: 0 4px; border-radius: 12px;
+background: var(--bg-card); border: 1px solid var(--border-color);
+display: flex; flex-direction: column; align-items: center; justify-content: center;
+font-size: 12px; font-weight: 800; text-align: center; padding: 4px; flex-shrink: 0;
+}
+.loot-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.loot-card {
+background: var(--bg-sub); border: 1px solid var(--border-color); border-radius: 12px;
+padding: 10px 6px; text-align: center; font-size: 12px; font-weight: 800;
+}
+.profile-bg {
+position: relative; overflow: hidden;
+background: radial-gradient(circle at top, rgba(37, 99, 235, 0.22), var(--bg-card) 70%);
+}
+.avatar-circle {
+width: 78px; height: 78px; border-radius: 50%; margin: 8px auto;
+background: var(--blue-grad); border: 3px solid #38bdf8;
+display: flex; align-items: center; justify-content: center;
+font-size: 28px; font-weight: 900; color: #fff; overflow: hidden;
+box-shadow: 0 0 22px var(--blue-glow);
+}
+.avatar-circle img { width: 100%; height: 100%; object-fit: cover; }
+.stats-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.stat-box { background: var(--bg-sub); border: 1px solid var(--border-color); border-radius: 14px; padding: 10px 6px; text-align: center; }
+.bottom-nav {
+position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+padding: 10px 14px; background: var(--bg-card); backdrop-filter: blur(16px);
+border-top: 1px solid var(--border-color);
+}
+.nav-item {
+padding: 11px; border-radius: 14px; border: none; background: transparent;
+color: var(--text-muted); font-weight: 800; font-size: 13px; cursor: pointer;
+}
+.nav-item.active { background: var(--blue-grad); color: #fff; box-shadow: 0 4px 14px var(--blue-glow); }
+.modal-backdrop {
+position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.72);
+backdrop-filter: blur(8px); display: none; align-items: flex-end; justify-content: center;
+}
+.modal-backdrop.open { display: flex; }
+.modal-sheet {
+width: 100%; max-width: 480px; background: var(--bg-card);
+border-top: 1px solid var(--border-color); border-radius: 24px 24px 0 0;
+padding: 18px; animation: slideUp 0.22s ease-out;
+}
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+
+18+
+LB
+LudoBot
+
+
+☀️ Светлая
+
+ДЕМО
+★ 250 Stars
+
+
+Ракетка
+
+
+Апгрейдер
+
+
+Кейсы
+
+
+← На главную
+Вы забрали +0 ★
+
+1.00x
+Ожидание ставок: 5.0с
+
+
+Сумма ставки (мин. 10 ★)
+Баланс: 250 ★
+
+
+-10
+
++10
+
+
+10 ★
+25 ★
+50 ★
+100 ★
+½
+2x
+Макс
+
+Поставить 10 ★
+Отменить ставку
+Игроки в раунде
+
+
+← На главную
+Ваша ставка
+10 ★
+
+➔
+
+Цель (2.00x)
+20 ★
+
+47.5%
+Шанс успеха
+
+
+
+
+Ставка (мин. 10 ★)
+Свой шанс (1% – 75%)
+
+
+
+-10
+
++10
+
+
+1.3x
+1.5x
+2x
+5x
+8x
+Запустить апгрейд
+
+← На главную
+Фарм кейс
+10 ★
+
+Фарм кейс
+Все кейсы
+1x (10 ★)
+2x (20 ★)
+3x (30 ★)
+Открыть за 10 ★
+Содержимое кейса
+
+
+
+Задания и бонусы
+Выполняй простые задания и получай бесплатные Stars на баланс
+Подписка на канал LudoBot
+@LudoBotOficcalChanel
+
++10 ★
+
+
+Подписаться
+Проверить
+
+
+
+ID: 7741092
+● Telegram Верифицирован
+
+LB
+
+Игрок LudoBot
+@ludobot_player
+Рефералов
+0
+
+
+Дней с нами
+1
+
+
+Лучший занос
+0 ★
+
+
+История операций и игр
+
+Пока нет записей
+
+
+
+Главная
+Бонусы
+Профиль
+Кошелёк Stars
+✕
+Основной счёт
+Демо-режим
+Бесплатный тестовый баланс для проверки любых стратегий
+Пополнить Демо (+1 000 ★)
+Пополнить (от 10 ★)
+Вывод (от 100 ★)
+10 ★
+50 ★
+100 ★
+500 ★
+
+
+Пополнить через Telegram Stars
+Stars (ком. 15%)
+Крипто (ком. 0%)
+
+
+
+
+К получению: 85 Stars
+
+Создать заявку на вывод
+
+
+
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) {
+tg.ready();
+tg.expand();
+const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+if (u) {
+document.getElementById('tgIdLabel').innerText = 'ID: ' + u.id;
+document.getElementById('tgName').innerText = [u.first_name, u.last_name].filter(Boolean).join(' ');
+if (u.username) document.getElementById('tgUser').innerText = '@' + u.username;
+if (u.photo_url) document.getElementById('tgAvatar').innerHTML = '';
+}
+}
+let realBal = 250, demoBal = 1000, isDemo = false, bestWin = 0;
+const getBal = () => isDemo ? demoBal : realBal;
+function setBal(v) {
+v = Math.max(0, Math.round(v * 100) / 100);
+if (isDemo) demoBal = v; else realBal = v;
+document.getElementById('balDisplay').innerText = Math.floor(v);
+document.getElementById('betCardBal').innerText = Math.floor(v);
+}
+function addLog(title, amountStr, isWin) {
+const list = document.getElementById('historyList');
+if (list.children.length === 1 && list.children[0].innerText.includes('Пока нет')) list.innerHTML = '';
+const now = new Date();
+const time = now.toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'});
+const row = document.createElement('div');
+row.className = 'player-row';
+row.innerHTML = '' + title + ' (' + time + ')' + amountStr + '';
+list.prepend(row);
+}
+function toggleTheme() {
+const html = document.documentElement;
+const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+html.setAttribute('data-theme', next);
+document.getElementById('themeToggle').innerText = next === 'dark' ? '☀️ Светлая' : '🌙 Тёмная';
+}
+function switchNav(tab) {
+document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+document.getElementById('page-' + tab).classList.add('active');
+document.getElementById('nav-' + tab).classList.add('active');
+}
+function openMode(m) {
+document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+document.getElementById('page-' + m).classList.add('active');
+}
+function goHome() { switchNav('home'); }
+// --- КОШЕЛЁК ---
+let witMethod = 'stars';
+function openWallet() { document.getElementById('walletModal').classList.add('open'); }
+function closeWallet() { document.getElementById('walletModal').classList.remove('open'); }
+function setAccountMode(demo) {
+isDemo = demo;
+document.getElementById('accRealBtn').classList.toggle('active', !demo);
+document.getElementById('accDemoBtn').classList.toggle('active', demo);
+document.getElementById('demoWalletBox').style.display = demo ? 'block' : 'none';
+document.getElementById('realWalletBox').style.display = demo ? 'none' : 'block';
+document.getElementById('modeBadge').style.display = demo ? 'inline' : 'none';
+setBal(getBal());
+}
+function topupDemo() { demoBal += 1000; setBal(demoBal); closeWallet(); }
+function setWalletTab(t) {
+document.getElementById('tabDepBtn').classList.toggle('active', t === 'dep');
+document.getElementById('tabWitBtn').classList.toggle('active', t === 'wit');
+document.getElementById('depForm').style.display = t === 'dep' ? 'block' : 'none';
+document.getElementById('witForm').style.display = t === 'wit' ? 'block' : 'none';
+}
+function setWitMethod(m) {
+witMethod = m;
+document.getElementById('witStarsBtn').classList.toggle('active', m === 'stars');
+document.getElementById('witCryptoBtn').classList.toggle('active', m === 'crypto');
+calcWit();
+}
+function calcWit() {
+const v = Math.max(0, Number(document.getElementById('witAmt').value) || 0);
+const net = witMethod === 'stars' ? Math.floor(v * 0.85) + ' Stars' : (v * 0.013).toFixed(2) + ' USDT';
+document.getElementById('witNetShow').innerText = net;
+}
+function doDeposit() {
+const v = Math.max(10, Number(document.getElementById('depAmt').value) || 10);
+realBal += v; setBal(realBal);
+addLog('Пополнение Stars', '+' + v + ' ★', true);
+closeWallet();
+}
+function doWithdraw() {
+const v = Number(document.getElementById('witAmt').value) || 0;
+if (v < 100 || v > realBal) return alert('Минимум 100 Stars и не больше баланса');
+realBal -= v; setBal(realBal);
+addLog('Вывод (' + witMethod + ')', '-' + v + ' ★', false);
+closeWallet();
+}
+// --- БОНУСЫ ---
+let subClaimed = false;
+function claimSubBonus() {
+if (subClaimed) return;
+subClaimed = true;
+setBal(getBal() + 10);
+addLog('Бонус за подписку', '+10 ★', true);
+const btn = document.getElementById('claimSubBtn');
+btn.innerText = 'Получено ✓'; btn.disabled = true;
+}
+// --- РАКЕТКА ---
+let rState = 'WAIT', rTimer = 5.0, rMult = 1.00, rCrash = 2.0, rBet = 10, rPlaced = false, rCashed = false;
+let rHistory = [3.52, 1.81, 1.05, 6.40, 2.15, 22.40, 1.42];
+const skins = ['#3b82f6', '#eab308', '#06b6d4', '#10b981', '#8b5cf6'];
+let curSkin = skins[0], camY = 0, boomParticles = [];
+let bots = [];
+function renderRHistory() {
+const box = document.getElementById('rocketHistory');
+box.innerHTML = rHistory.slice(0, 7).map(x => {
+let cls = x <= 1.10 ? 'x-red' : x < 2 ? 'x-blue' : x < 5 ? 'x-green' : x < 20 ? 'x-yellow' : 'x-purple';
+return '' + x.toFixed(2) + 'x';
+}).join('');
+}
+renderRHistory();
+function normalizeRocketBet() {
+let v = Math.max(10, Math.floor(Number(document.getElementById('rocketBetInput').value) || 10));
+document.getElementById('rocketBetInput').value = v;
+if (rState === 'WAIT' && !rPlaced) document.getElementById('rocketMainBtn').innerText = 'Поставить ' + v + ' ★';
+}
+function changeRocketBet(d) {
+if (rPlaced) return;
+const inp = document.getElementById('rocketBetInput');
+inp.value = Math.max(10, (Number(inp.value) || 10) + d);
+normalizeRocketBet();
+}
+function setRocketBet(v) { if (!rPlaced) { document.getElementById('rocketBetInput').value = v; normalizeRocketBet(); } }
+function multRocketBet(m) { if (!rPlaced) { document.getElementById('rocketBetInput').value = Math.max(10, Math.floor((Number(document.getElementById('rocketBetInput').value)||10)*m)); normalizeRocketBet(); } }
+function setMaxRocketBet() { if (!rPlaced) { document.getElementById('rocketBetInput').value = Math.max(10, Math.floor(getBal())); normalizeRocketBet(); } }
+function toggleAutoCash() { document.getElementById('autoCashVal').disabled = !document.getElementById('autoCashCheck').checked; }
+function spawnBots() {
+const names = ['Артём', 'Камран', 'Милана', 'Макс'];
+const botBets =;
+bots = names.map(n => ({
+name: n,
+bet: botBets[Math.floor(Math.random() * botBets.length)],
+target: +(1.2 + Math.random() * 3.5).toFixed(2),
+out: false
+}));
+renderBots();
+}
+function renderBots() {
+const el = document.getElementById('roundPlayers');
+let html = '';
+if (rPlaced) {
+html += 'Вы (' + rBet + ' ★)' + (rCashed ? 'Забрал' : 'В полёте') + '';
+}
+html += bots.map(b => '' + b.name + ' (' + b.bet + ' ★)' + (b.out ? ('Забрал ' + b.target + 'x (+' + Math.floor(b.bet * b.target) + ' ★)') : 'В полёте') + '').join('');
+el.innerHTML = html;
+}
+spawnBots();
+function onRocketAction() {
+const btn = document.getElementById('rocketMainBtn');
+if (rState === 'WAIT' && !rPlaced) {
+const v = Math.max(10, Math.floor(Number(document.getElementById('rocketBetInput').value) || 10));
+if (getBal() < v) return openWallet();
+rBet = v; setBal(getBal() - v); rPlaced = true; rCashed = false;
+btn.innerText = 'Ставка ' + v + ' ★ принята'; btn.disabled = true;
+document.getElementById('rocketCancelBtn').style.display = 'block';
+renderBots();
+} else if (rState === 'FLY' && rPlaced && !rCashed) {
+cashoutRocket();
+}
+}
+function cancelRocketBet() {
+if (rState === 'WAIT' && rPlaced) {
+setBal(getBal() + rBet); rPlaced = false;
+document.getElementById('rocketMainBtn').disabled = false;
+normalizeRocketBet();
+document.getElementById('rocketCancelBtn').style.display = 'none';
+renderBots();
+}
+}
+function cashoutRocket() {
+rCashed = true;
+const win = Math.floor(rBet * rMult * 100) / 100;
+setBal(getBal() + win);
+if (win > bestWin) { bestWin = Math.floor(win); document.getElementById('bestWinVal').innerText = bestWin; }
+addLog('Ракетка (' + rMult.toFixed(2) + 'x)', '+' + win.toFixed(0) + ' ★', true);
+const toast = document.getElementById('rocketWinToast');
+toast.innerText = 'Вы забрали +' + win.toFixed(1) + ' ★ (' + rMult.toFixed(2) + 'x)';
+toast.style.display = 'block';
+setTimeout(() => toast.style.display = 'none', 2600);
+const btn = document.getElementById('rocketMainBtn');
+btn.classList.remove('btn-cashout'); btn.disabled = true; btn.innerText = 'Выигрыш забран';
+renderBots();
+}
+const cvs = document.getElementById('rocketCanvas'), ctx = cvs.getContext('2d');
+const snow = Array.from({length: 28}, () => ({x: Math.random(), y: Math.random(), r: 1 + Math.random()*2, s: 0.2 + Math.random()*0.5}));
+let lastTs = performance.now();
+function loop(ts) {
+const dt = Math.min(0.05, (ts - lastTs) / 1000); lastTs = ts;
+const btn = document.getElementById('rocketMainBtn');
+const multEl = document.getElementById('rocketMult');
+const statEl = document.getElementById('rocketStatus');
+if (rState === 'WAIT') {
+rTimer -= dt;
+multEl.innerText = '1.00x'; multEl.style.color = '#fff';
+statEl.innerText = 'Старт через ' + Math.max(0, rTimer).toFixed(1) + 'с';
+camY = 0;
+if (rTimer <= 0) {
+rState = 'FLY'; rMult = 1.00;
+rCrash = Math.random() < 0.14 ? +(1.02 + Math.random()*0.08).toFixed(2) : +(1.15 + Math.pow(Math.random(), 1.8) * 14).toFixed(2);
+document.getElementById('rocketCancelBtn').style.display = 'none';
+if (rPlaced) {
+btn.disabled = false; btn.classList.add('btn-cashout');
+} else {
+btn.disabled = true; btn.innerText = 'Раунд идёт — ждите';
+}
+}
+} else if (rState === 'FLY') {
+rMult += dt * (0.14 + (rMult - 1) * 0.085);
+camY += dt * 55;
+multEl.innerText = rMult.toFixed(2) + 'x';
+statEl.innerText = 'В полёте';
+bots.forEach(b => { if (!b.out && rMult >= b.target) { b.out = true; renderBots(); } });
+if (rPlaced && !rCashed) {
+const curWin = (rBet * rMult).toFixed(1);
+btn.innerText = 'Забрать ' + curWin + ' ★';
+if (document.getElementById('autoCashCheck').checked) {
+const target = Number(document.getElementById('autoCashVal').value) || 2.0;
+if (rMult >= target) cashoutRocket();
+}
+}
+if (rMult >= rCrash) {
+rState = 'CRASH'; rTimer = 2.0;
+multEl.style.color = '#ef4444'; statEl.innerText = 'Взрыв на ' + rCrash.toFixed(2) + 'x';
+rHistory.unshift(rCrash); renderRHistory();
+if (rPlaced && !rCashed) addLog('Ракетка (' + rCrash.toFixed(2) + 'x)', '-' + rBet + ' ★', false);
+btn.classList.remove('btn-cashout'); btn.disabled = true; btn.innerText = 'Краш!';
+boomParticles = Array.from({length: 26}, () => ({
+x: cvs.width * 0.62, y: cvs.height * 0.45,
+vx: (Math.random()-0.5)*220, vy: (Math.random()-0.5)*220, a: 1
+}));
+}
+} else if (rState === 'CRASH') {
+rTimer -= dt;
+if (rTimer <= 0) {
+rState = 'WAIT'; rTimer = 5.0; rPlaced = false; rCashed = false;
+curSkin = skins[Math.floor(Math.random()*skins.length)];
+btn.disabled = false; normalizeRocketBet();
+spawnBots();
+}
+}
+if (cvs.width !== cvs.clientWidth) { cvs.width = cvs.clientWidth; cvs.height = cvs.clientHeight; }
+const w = cvs.width, h = cvs.height;
+ctx.clearRect(0, 0, w, h);
+ctx.save();
+ctx.globalAlpha = 0.22;
+ctx.fillStyle = '#38bdf8';
+ctx.beginPath(); ctx.arc(w0.22, h0.32 + (camY0.15)%h, 28, 0, Math.PI2); ctx.fill();
+ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 2;
+ctx.beginPath(); ctx.ellipse(w0.22, h0.32 + (camY0.15)%h, 46, 11, -0.3, 0, Math.PI2); ctx.stroke();
+ctx.restore();
+ctx.fillStyle = 'rgba(255,255,255,0.6)';
+snow.forEach(s => {
+s.y += s.s * dt * (rState === 'FLY' ? 2.2 : 0.7);
+if (s.y > 1) s.y = 0;
+ctx.beginPath(); ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI*2); ctx.fill();
+});
+const groundOffset = Math.min(h + 40, camY * 1.4);
+if (groundOffset < h) {
+ctx.fillStyle = '#1e293b';
+ctx.fillRect(0, h - 16 + groundOffset, w, 20);
+[w0.12, w0.86].forEach(tx => {
+ctx.fillStyle = '#065f46';
+ctx.beginPath(); ctx.moveTo(tx, h - 46 + groundOffset); ctx.lineTo(tx - 14, h - 14 + groundOffset); ctx.lineTo(tx + 14, h - 14 + groundOffset); ctx.fill();
+});
+}
+if (rState !== 'CRASH') {
+const prog = rState === 'WAIT' ? 0 : Math.min(1, (rMult - 1) / 1.5);
+const wobbleX = rState === 'FLY' ? Math.sin(ts * 0.005) * 5 : 0;
+const wobbleY = rState === 'FLY' ? Math.cos(ts * 0.004) * 6 : 0;
+const rx = w * (0.28 + prog * 0.34) + wobbleX;
+const ry = h * (0.76 - prog * 0.32) + wobbleY;
+ctx.save();
+ctx.translate(rx, ry);
+ctx.rotate(rState === 'WAIT' ? -0.35 : -0.62 + Math.sin(ts*0.004)*0.04);
+if (rState === 'FLY') {
+const fl = 22 + Math.sin(ts * 0.04) * 8;
+const grad = ctx.createLinearGradient(0, 18, 0, 18 + fl);
+grad.addColorStop(0, '#fbbf24'); grad.addColorStop(0.6, curSkin); grad.addColorStop(1, 'transparent');
+ctx.fillStyle = grad;
+ctx.beginPath(); ctx.moveTo(-7, 18); ctx.lineTo(0, 18 + fl); ctx.lineTo(7, 18); ctx.fill();
+}
+ctx.fillStyle = '#e2e8f0';
+ctx.beginPath(); ctx.moveTo(0, -26); ctx.quadraticCurveTo(14, -6, 11, 18); ctx.lineTo(-11, 18); ctx.quadraticCurveTo(-14, -6, 0, -26); ctx.fill();
+ctx.strokeStyle = curSkin; ctx.lineWidth = 2.5; ctx.stroke();
+ctx.fillStyle = curSkin;
+ctx.beginPath(); ctx.moveTo(-11, 6); ctx.lineTo(-19, 20); ctx.lineTo(-10, 18); ctx.fill();
+ctx.beginPath(); ctx.moveTo(11, 6); ctx.lineTo(19, 20); ctx.lineTo(10, 18); ctx.fill();
+ctx.fillStyle = '#0f172a';
+ctx.beginPath(); ctx.arc(0, 4, 5, 0, Math.PI2); ctx.fill();
+ctx.fillStyle = '#0f172a'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center';
+ctx.fillText('LUDO', 0, -7);
+ctx.restore();
+} else {
+boomParticles.forEach(p => {
+p.x += p.vx * dt; p.y += p.vy * dt; p.a -= dt * 0.9;
+if (p.a > 0) {
+ctx.fillStyle = 'rgba(251, 191, 36, ' + p.a + ')';
+ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI2); ctx.fill();
+}
+});
+}
+requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+// --- АПГРЕЙДЕР ---
+let upgChance = 47.5, upgSpinning = false, upgRot = 0;
+function syncUpgUI() {
+const bet = Math.max(10, Math.floor(Number(document.getElementById('upgBetInput').value) || 10));
+const mult = +(95 / upgChance).toFixed(2);
+document.getElementById('upgBetShow').innerText = bet;
+document.getElementById('upgMultShow').innerText = mult + 'x';
+document.getElementById('upgWinShow').innerText = Math.floor(bet * mult);
+document.getElementById('upgChanceText').innerText = upgChance + '%';
+const halfDeg = (upgChance / 100) * 180;
+const start = 180 - halfDeg;
+const end = 180 + halfDeg;
+document.getElementById('upgRing').style.background =
+'conic-gradient(rgba(255,255,255,0.08) 0deg ' + start + 'deg, ' +
+'#10b981 ' + start + 'deg ' + (start + halfDeg0.35) + 'deg, ' +
+'#eab308 ' + (start + halfDeg0.55) + 'deg ' + (180 - halfDeg0.22) + 'deg, ' +
+'#ef4444 ' + (180 - halfDeg0.22) + 'deg ' + (180 + halfDeg0.22) + 'deg, ' +
+'#eab308 ' + (180 + halfDeg0.22) + 'deg ' + (end - halfDeg0.55) + 'deg, ' +
+'#10b981 ' + (end - halfDeg0.35) + 'deg ' + end + 'deg, ' +
+'rgba(255,255,255,0.08) ' + end + 'deg 360deg)';
+}
+function syncUpgFromChance() {
+let c = Math.min(75, Math.max(1, Number(document.getElementById('upgChanceInput').value) || 47.5));
+upgChance = c; syncUpgUI();
+}
+function setUpgMult(m) {
+if (upgSpinning) return;
+upgChance = Math.min(75, Math.max(1, +(95 / m).toFixed(1)));
+document.getElement
+ById('upgChanceInput').value = upgChance;
+syncUpgUI();
+}
+function changeUpgBet(d) {
+if (upgSpinning) return;
+const inp = document.getElementById('upgBetInput');
+inp.value = Math.max(10, (Number(inp.value) || 10) + d);
+syncUpgUI();
+}
+function spinUpgrader() {
+if (upgSpinning) return;
+const bet = Math.max(10, Math.floor(Number(document.getElementById('upgBetInput').value) || 10));
+if (getBal() < bet) return openWallet();
+setBal(getBal() - bet);
+upgSpinning = true;
+document.getElementById('upgSpinBtn').disabled = true;
+const msg = document.getElementById('upgResultMsg');
+msg.innerText = 'Крутим...'; msg.style.color = '#fbbf24';
+const roll = Math.random() * 100;
+const win = roll <= upgChance;
+const halfDeg = (upgChance / 100) * 180;
+let targetAngle = win
+? (180 - halfDeg + Math.random() * halfDeg * 2)
+: ((180 + halfDeg + 10 + Math.random() * (340 - halfDeg * 2)) % 360);
+upgRot += 1800 + (targetAngle - (upgRot % 360) + 360) % 360;
+document.getElementById('upgNeedle').style.transform = 'rotate(' + upgRot + 'deg)';
+setTimeout(() => {
+upgSpinning = false;
+document.getElementById('upgSpinBtn').disabled = false;
+const prize = Math.floor(bet * (95 / upgChance));
+if (win) {
+setBal(getBal() + prize);
+if (prize > bestWin) { bestWin = prize; document.getElementById('bestWinVal').innerText = bestWin; }
+msg.innerText = 'Повезло! +' + prize + ' ★'; msg.style.color = '#10b981';
+addLog('Апгрейдер (' + upgChance + '%)', '+' + prize + ' ★', true);
+} else {
+msg.innerText = 'Не заход, попробуем ещё раз'; msg.style.color = '#ef4444';
+addLog('Апгрейдер (' + upgChance + '%)', '-' + bet + ' ★', false);
+}
+}, 3500);
+}
+syncUpgUI();
+// --- ФАРМ КЕЙС ---
+const farmItems = [
+{name: '6 ★', val: 6, w: 165000, col: '#94a3b8'},
+{name: '8 ★', val: 8, w: 230000, col: '#94a3b8'},
+{name: '9 ★', val: 9, w: 210000, col: '#38bdf8'},
+{name: '11 ★', val: 11, w: 160000, col: '#38bdf8'},
+{name: '14 ★', val: 14, w: 105000, col: '#10b981'},
+{name: '18 ★', val: 18, w: 65000, col: '#10b981'},
+{name: '25 ★', val: 25, w: 35000, col: '#a855f7'},
+{name: '35 ★', val: 35, w: 16000, col: '#a855f7'},
+{name: '50 ★', val: 50, w: 8000, col: '#eab308'},
+{name: '75 ★', val: 75, w: 3500, col: '#eab308'},
+{name: '100 ★', val: 100, w: 1700, col: '#f97316'},
+{name: '🍜 Instant Ramen', val: 450, w: 450, col: '#ef4444'},
+{name: '🎭 Myth Mask', val: 600, w: 250, col: '#ef4444'},
+{name: '🚬 Snoop Cigar', val: 1500, w: 97, col: '#ec4899'},
+{name: "🧢 Durov's Cap", val: 50000, w: 3, col: '#fbbf24'}
+];
+let caseCount = 1, caseSpinning = false;
+document.getElementById('farmLootGrid').innerHTML = farmItems.map(i =>
+'' + i.name + ''
+).join('');
+function openFarmCase() {
+document.getElementById('cases-lobby').style.display = 'none';
+document.getElementById('case-room').style.display = 'block';
+setCaseCount(1);
+}
+function closeFarmCase() {
+document.getElementById('cases-lobby').style.display = 'grid';
+document.getElementById('case-room').style.display = 'none';
+}
+function setCaseCount(n) {
+if (caseSpinning) return;
+caseCount = n;
+[1, 2, 3].forEach(k => document.getElementById('mTab' + k).classList.toggle('active', k === n));
+document.getElementById('openCaseBtn').innerText = 'Открыть за ' + (n * 10) + ' ★';
+const box = document.getElementById('roulettesContainer');
+box.innerHTML = Array.from({length: n}, (, idx) =>
+'' + buildStripHTML() + ''
+).join('');
+}
+function pickFarmPrize() {
+const total = farmItems.reduce((s, i) => s + i.w, 0);
+let r = Math.random() * total;
+for (const it of farmItems) {
+if ((r -= it.w) <= 0) return it;
+}
+return farmItems[0];
+}
+function buildStripHTML(winItem = null) {
+return Array.from({length: 36}, (, idx) => {
+const it = (idx === 28 && winItem) ? winItem : farmItems[Math.floor(Math.random()*farmItems.length)];
+return '' + it.name + '';
+}).join('');
+}
+function spinFarmCase() {
+if (caseSpinning) return;
+const cost = caseCount * 10;
+if (getBal() < cost) return openWallet();
+setBal(getBal() - cost);
+caseSpinning = true;
+document.getElementById('openCaseBtn').disabled = true;
+let totalWon = 0;
+for (let i = 0; i < caseCount; i++) {
+const prize = pickFarmPrize();
+totalWon += prize.val;
+const strip = document.getElementById('rStrip' + i);
+strip.style.transition = 'none';
+strip.style.transform = 'translateX(0px)';
+strip.innerHTML = buildStripHTML(prize);
+strip.offsetHeight;
+strip.style.transition = 'transform 3.2s cubic-bezier(0.1, 0.85, 0.2, 1)';
+const offset = 28 * 94 - (strip.parentElement.clientWidth / 2) + 43;
+strip.style.transform = 'translateX(-' + offset + 'px)';
+}
+setTimeout(() => {
+caseSpinning = false;
+document.getElementById('openCaseBtn').disabled = false;
+setBal(getBal() + totalWon);
+if (totalWon > bestWin) { bestWin = totalWon; document.getElementById('bestWinVal').innerText = bestWin; }
+addLog('Фарм кейс (' + caseCount + 'x)', '+' + totalWon + ' ★', totalWon >= cost);
+}, 3350);
+}
+
+
+
+<FollowUp>
